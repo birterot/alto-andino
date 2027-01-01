@@ -35,8 +35,8 @@
   var PEN = "M299.5 372.1 L16.1 372.1 L218.4 63.1 L328.9 221.0 L408.3 109.5 L582.5 372.1 Z";
   var bg = getComputedStyle(document.body).backgroundColor.match(/\d+/g) || [255, 255, 255];
   var theme = (0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2]) / 255 < 0.5 ? "dark" : "light";
-  var dir = (document.querySelector('script[src$="intro.js"]') || {}).src; dir = dir ? dir.replace(/js\/intro\.js.*$/, "brand/intro/") : "assets/brand/intro/";
-  function img(name) { var i = new Image(); i.src = dir + name + "-" + theme + ".png"; i.alt = ""; i.className = "il " + name; i.decoding = "async"; return i; }
+  var dir = (document.querySelector('script[src*="intro.js"]') || {}).src; dir = dir ? dir.replace(/js\/intro\.js.*$/, "brand/intro/") : "assets/brand/intro/";
+  function img(name) { var i = new Image(); i.src = dir + name + "-" + theme + ".png?v=2"; i.alt = ""; i.className = "il " + name; i.decoding = "async"; return i; }
 
   lay = document.createElement("div"); lay.id = "introlay"; lay.setAttribute("aria-hidden", "true");
   var box = document.createElement("div"); box.className = "introbox"; lay.appendChild(box);
@@ -44,7 +44,7 @@
   // the lines inside: drawn one by one out of the outline (thin lines, nothing cut out, so cheap to draw);
   // the mountain picture then takes their place, looking the same
   var inner = sv("svg", { viewBox: "0 0 599 397", class: "il inner" }), strokes = INNER.map(function (d) {
-    var p = sv("path", { d: d, fill: "none", stroke: "currentColor", "stroke-width": 14.5, "stroke-linecap": "square", "stroke-linejoin": "miter" }); inner.appendChild(p); return p;
+    var p = sv("path", { d: d, fill: "none", stroke: "currentColor", "stroke-width": 14.5, "stroke-linecap": "round", "stroke-linejoin": "round" }); inner.appendChild(p); return p;
   });
   // the outline: a ready-made picture too (the mountain's thick outline only), shown through a mask: a wide stroke on the
   // outline's middle line that grows from its start, so the outline appears along the line as if drawn with a pen
@@ -52,14 +52,19 @@
   var line = sv("svg", { viewBox: "0 0 599 397", class: "il line" }), defs = sv("defs", {});
   var mask = sv("mask", { id: "ia-pen", maskUnits: "userSpaceOnUse", x: -60, y: -60, width: 720, height: 520 });
   var pen = sv("path", { d: PEN, fill: "none", stroke: "#fff", "stroke-width": 52, "stroke-linejoin": "miter", "stroke-miterlimit": 12, "stroke-linecap": "butt" });
-  mask.appendChild(pen); defs.appendChild(mask); line.appendChild(defs);
+  // the pen's tip: a stroke as thick as the outline with a round end, a little ahead of the wide one (which covers the
+  // outline's rounded corners behind it), so the line being drawn ends round like the logo, not cut off square
+  var tip = sv("path", { d: PEN, fill: "none", stroke: "#fff", "stroke-width": 36, "stroke-linejoin": "round", "stroke-linecap": "round" });
+  mask.appendChild(pen); mask.appendChild(tip); defs.appendChild(mask); line.appendChild(defs);
   line.appendChild(sv("image", { href: lineImg.src, x: 0, y: 0, width: 599, height: 397, preserveAspectRatio: "none", mask: "url(#ia-pen)" }));
   box.appendChild(plant); box.appendChild(back); box.appendChild(mountain); box.appendChild(inner); box.appendChild(line);
   document.body.appendChild(lay);
   lay.addEventListener("click", function () { anims.forEach(function (a) { try { a.finish(); } catch (e) {} }); finish(); });
 
   var penLen = 1600; try { penLen = Math.ceil(pen.getTotalLength()) + 4; } catch (e) {}
-  pen.style.strokeDasharray = penLen + " " + penLen; pen.style.strokeDashoffset = penLen;
+  var LAG = 34;   // how far the wide stroke follows behind the tip at the start (it has caught up at the end)
+  pen.style.strokeDasharray = penLen + " " + (penLen + LAG); pen.style.strokeDashoffset = penLen + LAG;
+  tip.style.strokeDasharray = penLen + " " + (penLen + 20); tip.style.strokeDashoffset = penLen + 20;   // its round end starts just before the line, so nothing shows before it moves
   var lens = strokes.map(function (p) { var l = 300; try { l = Math.ceil(p.getTotalLength()) + 8; } catch (e) {} p.style.strokeDasharray = l + " " + l; p.style.strokeDashoffset = l; return l; });
   mountain.style.opacity = 0.001;
   plant.style.transform = "translate3d(" + (18 * BOXW / W).toFixed(1) + "px," + (190 * BOXW / W).toFixed(1) + "px,0) rotate(22deg)";
@@ -81,7 +86,8 @@
     // the outline is drawn round; then the lines inside grow in from the outline to the middle: the backing over the mountain
     // shrinks away (only a picture getting smaller, which the graphics chip does by itself). The outline picture sits on top
     // all along and goes once the mountain, with the same outline, is all there.
-    play(pen, [{ strokeDashoffset: penLen }, { strokeDashoffset: 0 }], 0, 1400, EASE);
+    play(pen, [{ strokeDashoffset: penLen + LAG }, { strokeDashoffset: 0 }], 0, 1400, EASE);
+    play(tip, [{ strokeDashoffset: penLen + 20 }, { strokeDashoffset: 0 }], 0, 1400, EASE);
     // the lines inside, all at the same pace from the outline inwards: the longest takes a second, the short ones are done earlier
     var most = Math.max.apply(null, lens);
     strokes.forEach(function (p, i) { play(p, [{ strokeDashoffset: lens[i] }, { strokeDashoffset: 0 }], 1350, Math.max(250, 1000 * lens[i] / most), "cubic-bezier(.3,0,.3,1)"); });
