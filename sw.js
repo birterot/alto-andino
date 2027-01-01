@@ -4,7 +4,7 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : "" }; }
   e.waitUntil(self.registration.showNotification(d.title || "Alto Andino", {
-    body: d.body || "", tag: d.tag || undefined, icon: "assets/icons/icon-192.png?v=2", badge: "assets/icons/icon-192.png?v=2", data: { url: d.url || "./" }
+    body: d.body || "", tag: d.tag || undefined, icon: "assets/icons/icon-192.png?v=3", badge: "assets/icons/icon-192.png?v=3", data: { url: d.url || "./" }
   }));
 });
 self.addEventListener("notificationclick", e => {
