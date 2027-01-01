@@ -91,25 +91,53 @@
   if (main) box.appendChild(main);
   var tl = document.querySelector(".tiles"); if (tl) tl.hidden = true;   // the shortcut buttons are gone: the bar (or the menu) has them
 
-  // open bags, with the cups left (drawn again when the fresh numbers arrive)
-  var strip = el("div", "bags"); strip.setAttribute("aria-label", "Your open bags"); strip.hidden = true; box.appendChild(strip);
+  // your bags by freshness: which to finish first, which to drink, which to open next, which still rest. How long a
+  // coffee rests and how long it stays at its best depends on how you brew it (Settings > Brewing; espresso rests
+  // longer): the coffee's "Suitable for", else your default device. Drawn again when the fresh numbers arrive.
+  var strip = el("div", "bags"); strip.setAttribute("aria-label", "Your bags, by freshness"); strip.hidden = true; box.appendChild(strip);
+  var REST = { esp: [10, 35], fil: [7, 30] };   // days after roast: ready from, at its best until (the defaults)
+  function restPref() { var r = {}; try { r = JSON.parse(get("alto.rest") || "{}") || {}; } catch (e) {} return { esp: r.esp || REST.esp, fil: r.fil || REST.fil, dev: r.dev || "" }; }
+  function windowOf(c, rp) {
+    var sf = (c.suitable_for || []).map(function (x) { return String(x).toLowerCase(); });
+    var e = sf.some(function (x) { return x === "espresso" || x === "moka" || /espresso/.test(x); }), f = sf.some(function (x) { return x === "filter" || x === "immersion" || /v60|chemex|kalita|aeropress|press|clever|drip/.test(x); });
+    return (e && !f) || ((e === f) && rp.dev === "espresso") ? rp.esp : rp.fil;
+  }
+  function ageOf(c) { var d = c.roast_date || c.purchase_date; if (!d) return null; var p = String(d).slice(0, 10).split("-").map(Number), t = new Date(); return Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(p[0], p[1] - 1, p[2])) / 864e5); }
   function drawBags(sh) {
     strip.textContent = ""; strip.hidden = true;
     if (!sh || !Array.isArray(sh.coffees)) return;
-    var open = sh.coffees.filter(function (c) { return c.open_date && !c.finished_at && !c.archived; });
-    var seen = {}; open = open.filter(function (c) { var k = c.group_id || c.id; if (seen[k]) return false; seen[k] = 1; return true; });
-    // the emptiest first (fewest cups left); bags without a size at the end
+    var all = sh.coffees.filter(function (c) { return !c.finished_at && !c.archived; });
+    var rp = restPref(), dayN = function (n) { return n === 1 ? "1 day" : n + " days"; };
     var cupsLeft = function (c) { return c.bag_size_g ? (c.bag_size_g - ((sh.used || {})[c.id] || 0)) / ((sh.dose || {})[c.id] || 18) : Infinity; };
-    open.sort(function (x, y) { return cupsLeft(x) - cupsLeft(y); });
-    if (!open.length) return;
-    open.slice(0, 8).forEach(function (c) {
-      var a = el("a", "bagc"); a.href = "journal/index.html#c=" + c.id + "&new";
-      a.setAttribute("aria-label", "Log a brew with " + c.name);
+    // g: the order (0 finish first, 1 ready to drink, 2 opened early, 3 ready to open, 4 resting, 5 no roast date); k: the order inside
+    var rows = all.map(function (c) {
+      var w = windowOf(c, rp), age = ageOf(c), opened = !!c.open_date, st, g, k;
+      if (age == null) { g = 5; k = cupsLeft(c); st = opened ? "" : "Not opened yet"; }
+      else if (opened) {
+        if (age >= w[1] - 5) { g = 0; st = "Finish first"; }
+        else if (age >= w[0]) { g = 1; st = "Ready to drink"; }
+        else { g = 2; st = "Still resting, best from day " + w[0]; }
+        k = w[1] - age + cupsLeft(c) / 100;
+      } else {
+        if (age >= w[0]) { g = 3; st = age > w[1] ? "Open soon, day " + age + " after roast" : "Ready to open"; k = -age; }
+        else { g = 4; st = "Resting, ready in " + dayN(w[0] - age); k = w[0] - age; }
+      }
+      return { c: c, g: g, k: k, st: st, opened: opened };
+    });
+    // one card per coffee: the bag that is open (or the oldest) stands for it
+    var seen = {}; rows.sort(function (x, y) { return x.g - y.g || x.k - y.k; });
+    rows = rows.filter(function (r) { var k = r.c.group_id || r.c.id; if (seen[k]) return false; seen[k] = 1; return true; });
+    if (!rows.length) return;
+    rows.slice(0, 10).forEach(function (r) {
+      var c = r.c, a = el("a", "bagc" + (r.g === 0 ? " fin" : r.g === 3 ? " nxt" : r.g === 4 || r.g === 2 ? " rest" : "")); a.href = "journal/index.html#c=" + c.id + "&new";
+      a.setAttribute("aria-label", (r.st ? r.st + ": " : "") + "log a brew with " + c.name);
       var used = (sh.used || {})[c.id] || 0, dose = (sh.dose || {})[c.id] || 18;
       var frac = c.bag_size_g ? Math.max(0, Math.min(1, (c.bag_size_g - used) / c.bag_size_g)) : null;
-      a.appendChild(bagIcon(frac));
-      var t = el("span", "bt"); t.appendChild(el("strong", "", c.name));
-      if (frac !== null) { var left = Math.max(0, c.bag_size_g - used), n = Math.floor(left / dose); t.appendChild(el("small", "", n >= 1 ? "about " + n + (n === 1 ? " cup" : " cups") + " left" : "almost empty")); }
+      a.appendChild(bagIcon(r.opened ? frac : 1));
+      var t = el("span", "bt");
+      if (r.st) t.appendChild(el("small", "bs", r.st));
+      t.appendChild(el("strong", "", c.name));
+      if (r.opened && frac !== null) { var left = Math.max(0, c.bag_size_g - used), n = Math.floor(left / dose); t.appendChild(el("small", "", n >= 1 ? "about " + n + (n === 1 ? " cup" : " cups") + " left" : "almost empty")); }
       else if (c.roaster) t.appendChild(el("small", "", c.roaster));
       a.appendChild(t); strip.appendChild(a);
     });
@@ -435,7 +463,8 @@
   // else at the time of the brew. Settings > Caffeine (kept on this phone too, so Home has it at once):
   // "high" counts the upper end of the range, "midnight" starts every day at zero, "line" is your sleep line (5 to 400 mg, 50 unless you changed it).
   function cafPref() { try { return JSON.parse(localStorage.getItem("alto.cafpref") || "{}") || {}; } catch (e) { return {}; } }
-  function savePref(p) { try { localStorage.setItem("alto.cafpref", JSON.stringify({ mode: p.caf_mode || "", day: p.caf_day || "", line: p.caf_line != null ? p.caf_line : null, bed: p.caf_bed || "", show: p.caf_show || "", sleep: p.sleep === "on" && p.sleep_consent ? "on" : "" })); } catch (e) {} }   // the sleep check only with your consent
+  function savePref(p) { try { localStorage.setItem("alto.rest", JSON.stringify({ esp: p.rest_esp || null, fil: p.rest_fil || null, dev: p.device ? (/espresso|machine|flair|lever|moka/i.test(p.device) ? "espresso" : "filter") : "" })); } catch (e) {}
+    try { localStorage.setItem("alto.cafpref", JSON.stringify({ mode: p.caf_mode || "", day: p.caf_day || "", line: p.caf_line != null ? p.caf_line : null, bed: p.caf_bed || "", show: p.caf_show || "", sleep: p.sleep === "on" && p.sleep_consent ? "on" : "" })); } catch (e) {} }   // the sleep check only with your consent
   function caffeine(rows) {
     if (!Array.isArray(rows) || !session || !window.CAFFEINE || cafPref().show === "off") return null;   // turned off in Settings
     var my = session.user.id, now = Date.now(), pref = cafPref(), high = pref.mode === "high";

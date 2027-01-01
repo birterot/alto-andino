@@ -350,6 +350,15 @@ details.add.how{max-width:420px;margin:14px 0 6px;padding:12px 14px;background:v
 .draftc strong{font-size:14.5px}.draftc span{font-size:13.5px;color:var(--mut)}
 .draftrow{display:flex;align-items:center;gap:4px;margin:4px 0 12px}.draftrow .draftc{flex:1;min-width:0;margin:0}
 .draftrow .ib{flex:none;color:var(--mut)}
+.lastb{margin:14px 0 0;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:14px}
+.lastb .lk{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.lastb .lk span{letter-spacing:0;text-transform:none;font-weight:400;font-size:13px;text-align:right}
+.lastb .ln{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-variant-numeric:tabular-nums;color:var(--ink)}
+.lastb .ln b{font-weight:600}.lastb .ln small{color:var(--mut);font-size:12.5px;margin-left:3px}
+.lastb .lr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:6px;color:var(--mut)}
+.lastb .lf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);color:var(--mut);font-size:13.5px}
+.lastb .lf .seg button{min-height:34px}.lastb .lf .seg button.on{background:var(--act);color:var(--on-act);font-weight:600}
+.lastb .lf small{flex-basis:100%;font-size:12.5px}
 .draftnote{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px;color:var(--mut)}
 .draftnote .lnk{font-size:14px;margin-left:2px}
 /* the header of My brews: a few numbers about the month, and one fun line */
@@ -398,7 +407,8 @@ details.add.how{max-width:420px;margin:14px 0 6px;padding:12px 14px;background:v
 .bc .bnote .nl{color:var(--mut);font-style:normal}
 .bc .tcm{margin:6px 0 0;font-style:italic;color:var(--ink)}
 .bnote{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--bg);font-size:14px;color:var(--ink)}
-.bc.hl{animation:bchl 2.6s ease-out}
+.bc.hl,#nbnote.hl{animation:bchl 2.6s ease-out}
+#nbnote{scroll-margin-top:96px}
 @keyframes bchl{0%,35%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
 .sfor{border:0;padding:0;margin:12px 0 0}
 .sfor legend{padding:0;font-size:14px;color:var(--mut)}
@@ -598,6 +608,7 @@ try { if (!Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-tok
       <fieldset class="sfor adv" id="f-sfor"><legend>Suitable for</legend></fieldset>
       <details class="sfordef adv"><summary>What do these mean?</summary><p class="hint">Tick the kind when the roaster only says that (“for espresso”), or the devices they name (“for V60 and AeroPress”). Log a brew suggests coffees by this. An omni roast suits them all: tick all four kinds.</p><dl id="f-sfordef"></dl></details>
       <div id="pk-tags"></div>
+      <p class="bnote" id="nbnote" hidden>This bag: its roast date, open date and price. The rest comes from the coffee.</p>
       <label id="rdlab">Roast date<input type="date" id="f-rd"></label>
       <label class="chk"><input type="checkbox" id="f-rdx"> Roast date unknown</label>
       <label id="pdlab" hidden>Purchase date<input type="date" id="f-pd"></label>
@@ -670,6 +681,7 @@ try { if (!Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-tok
           <select id="b-device" class="devsel" aria-labelledby="devl" tabindex="-1"></select>
           <label class="devnew"><input id="b-device-new" placeholder="Name of the new device" aria-label="Name of the new device" hidden></label>
         </div>
+        <div class="lastb" id="lastb" hidden></div>
         <details class="add how" id="howbox" hidden><summary id="howsum">How to brew</summary><div id="howbody"></div></details>
         <details class="add calcbox adv" id="calcbox">
           <summary>Plan with the calculator <small id="calcsum"></small></summary>
@@ -833,7 +845,7 @@ try { if (!Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-tok
 <script src="../data/drinks.js"></script>
 <script src="../assets/js/calcui.js"></script>
 <script src="../assets/js/photoview.js"></script>
-<script src="../assets/js/nav.js?v=8" defer></script>
+<script src="../assets/js/nav.js?v=9" defer></script>
 <script>
 const db = supabase.createClient(SUPA.url, SUPA.key);
 const $ = id => document.getElementById(id);
@@ -1569,8 +1581,12 @@ function endEdit() {
   $("addbox").open = false;
   setSfor([]); if (wasNew) store.del(COFFEE_DRAFT); restoredCoffee = false; coffeeTried = false; syncRoastUnknown(); renderVarieties(); syncDecaf(); renderPickers();
   $("pfit").hidden = true; $("pfimg").removeAttribute("src"); $("f-ppos").value = "";
+  noBagNote();
   renderCoffeeDraft();
 }
+// the new-bag note and its fields: only while adding a new bag
+$("flt-q").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });   // the keyboard's Search key: done typing, the keyboard (and the bar's place) goes back
+function noBagNote() { $("nbnote").hidden = true; document.querySelectorAll("#f-bag, #f-price").forEach(i => i.closest("label").classList.add("adv")); }
 function altText(c) {
   if (c.altitude_min_m == null) return null;
   const f = n => Number(n).toLocaleString("en-US");
@@ -1579,7 +1595,7 @@ function altText(c) {
 }
 function startEdit(c) {
   editing = c;
-  $("cf").reset();
+  $("cf").reset(); noBagNote();
   $("f-name").value = c.name; $("f-roaster").value = c.roaster || ""; $("f-origin").value = c.origin || ""; originToParts();
   $("f-variety").value = c.variety || ""; $("f-robusta").value = c.robusta_pct ?? ""; $("f-alt-min").value = c.altitude_min_m ?? ""; $("f-alt-max").value = (c.altitude_max_m != null && c.altitude_max_m !== c.altitude_min_m) ? c.altitude_max_m : "";
   $("f-blend").checked = !!c.is_blend; syncBlend(); $("f-decaf").checked = !!c.is_decaf; syncDecaf(); setSfor(c.suitable_for); renderVarieties();
@@ -1602,6 +1618,10 @@ function startNewBag(c) {
   $("addsum").textContent = "New bag of " + c.name;
   $("save").textContent = "Save new bag";
   $("photohint").hidden = !c.photo_path;
+  // straight to the fields of the new bag (the coffee's own details are already filled in above them)
+  const nb = $("nbnote"); nb.hidden = false; nb.classList.remove("hl");
+  document.querySelectorAll("#f-bag, #f-price").forEach(i => i.closest("label").classList.remove("adv"));   // its price and size count for this bag, also in the simple form
+  setTimeout(() => { nb.scrollIntoView({ behavior: "smooth", block: "start" }); void nb.offsetWidth; nb.classList.add("hl"); }, 80);
 }
 $("cancel").onclick = endEdit;
 // the price per kg, worked out from what you paid and the bag size
@@ -2810,7 +2830,85 @@ function autoFill() {
     put("b-grind", ""); fillFromCalc(calc && calc.numbers(), false); if (!calc) put("b-temp", "");
     if (!(calc && calc.numbers() && calc.numbers().temp_c)) put("b-temp", "");
   }
+  startFill();
   feelAuto(); drawCurve();
+}
+// ---------- A new brew starts from your own last brew (Settings > Your standard recipe) ----------
+// Your last brew of this coffee (any of its bags) on this device; else your last brew on this device; else your
+// standard recipe (Settings), else the app's defaults. The switch in the form goes between "Your last brew" and
+// "Standard". Fields you typed in yourself are never overwritten. The card also shows the coffee's last brew, by
+// anyone: dose, grind, time, yield, flow and the stars.
+let recentAll = null, fillMode = null, fillSrc = null;
+const mineB = b => !!me && (b.made_by || b.created_by) === me.id;
+const devOf = b => DEV_OLD[b.device] || b.device;
+function coffeeById(id) { return (headAll || []).find(c => c.id === id) || coffeeData.find(c => c.id === id) || null; }
+function sameGroup(b) { const c = coffeeById(b.coffee_id); return !!cur && (c ? gk(c) : b.coffee_id) === gk(cur); }
+async function loadRecent() {
+  const { data, error } = await db.from("brews").select("id,coffee_id,device,brewed_at,made_by,created_by,is_dialin,dose_g,yield_g,water_g,grind,grinder,temp_c,pressure_bar,preinfusion_bar,preinfusion_s,preheat,bloom_s,time_s, brew_ratings(rating,rater_id,is_guest,guest_name)").order("brewed_at", { ascending: false }).limit(400);
+  recentAll = error ? [] : (data || []);
+}
+function lastMine(dev) {
+  if (!recentAll) return null;
+  const mine = recentAll.filter(b => mineB(b) && devOf(b) === dev && !(editingBrew && b.id === editingBrew.id));
+  return mine.find(sameGroup) || mine[0] || null;
+}
+function startFill() {
+  fillSrc = null;
+  if (editingBrew || bmode !== "brew") { $("lastb").hidden = true; return; }
+  const dev = chosen("b-device"), esp = isEsp(typeOf(dev)), mode = fillMode || (prefsNow().brew_start === "std" ? "std" : "last");
+  const src = mode === "last" ? lastMine(dev) : null;
+  if (src) {
+    fillSrc = src;
+    put("b-dose", src.dose_g); put("b-grind", src.grind); put("b-temp", src.temp_c);
+    if (src.grinder && !touched.has("b-grinder")) setSel("b-grinder", GR_OLD[src.grinder] || src.grinder);   // the grind setting belongs to its grinder
+    if (esp) { put("b-yield", src.yield_g); put("b-pressure", src.pressure_bar); put("b-pibar", src.preinfusion_bar); put("b-pis", src.preinfusion_s); if (isFlair(dev)) put("b-preheat", src.preheat); }
+    else { put("b-water", src.water_g); put("b-yield", src.yield_g); if (typeOf(dev) === "filter") put("b-bloom", src.bloom_s); }
+  } else {
+    const p = prefsNow(), st = esp ? p.brew_esp : p.brew_fil;
+    if (!touched.has("b-grinder")) $("b-grinder").value = defaultGrinder();
+    if (st) {
+      if (st.dose_g != null) put("b-dose", st.dose_g);
+      if (esp) { if (st.yield_g != null) put("b-yield", st.yield_g); }
+      else if (st.water_g != null) { put("b-water", st.water_g); const d = st.dose_g != null ? st.dose_g : numOf("b-dose"); if (wyLinked && d != null) put("b-yield", Math.round(Math.max(0, st.water_g - HOLD * d))); }
+    }
+  }
+  drawLast(mode);
+}
+function whenWord(iso) {
+  const d = new Date(iso), t = dayStart(new Date()), k = Math.round((dayStart(d) - t) / 864e5), hm = d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
+  return (k === 0 ? "today" : k === -1 ? "yesterday" : k > -7 ? d.toLocaleDateString("en-GB", { weekday: "long" }) : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })) + " " + hm;
+}
+function drawLast(mode) {
+  const box = $("lastb"), dev = chosen("b-device"), esp = isEsp(typeOf(dev)); box.textContent = "";
+  // the coffee's last brew, by anyone, on this kind of device
+  const last = (recentAll || []).find(b => sameGroup(b) && typeOf(devOf(b)) === typeOf(dev));
+  if (last) {
+    const who = mineB(last) ? "you" : nameOf(last.made_by || last.created_by) || "someone";
+    const hd = el("div", "lk"); hd.append(document.createTextNode("Last brew"), el("span", "", who + ", " + whenWord(last.brewed_at) + (devOf(last) !== dev ? ", " + devOf(last) : ""))); box.appendChild(hd);
+    const ln = el("div", "ln"), num = (v, u, k) => { if (v == null || v === "") return; const x = el("span"); x.append(el("b", "", String(v)), el("small", "", u)); if (k) x.title = k; ln.appendChild(x); };
+    num(last.dose_g, "g in"); if (esp) num(last.yield_g, "g out"); else num(last.water_g, "g water");
+    if (last.time_s != null) num(esp && last.time_s < 90 ? last.time_s : mmss(last.time_s), esp && last.time_s < 90 ? "s" : "min");
+    if (esp && last.yield_g && last.time_s) num((Math.round(last.yield_g / last.time_s * 10) / 10).toFixed(1), "g/s", "flow: grams out per second");
+    if (last.grind) num(last.grind, "grind" + (last.grinder ? ", " + last.grinder : ""));
+    if (esp && last.pressure_bar != null) num(last.pressure_bar, "bar");
+    if (last.is_dialin) ln.appendChild(el("small", "", "dial-in"));
+    box.appendChild(ln);
+    const rs = (last.brew_ratings || []).filter(r => r.rating != null), rr = el("div", "lr");
+    if (rs.length) {
+      const v = rs.reduce((a, r) => a + Number(r.rating), 0) / rs.length;
+      rr.append(Stars.row(v, v.toFixed(1) + " of 5 stars"), el("b", "", (Math.round(v * 10) / 10).toString()), document.createTextNode(rs.map(r => r.is_guest ? (r.guest_name || "a guest") : r.rater_id === (me && me.id) ? "you" : nameOf(r.rater_id) || "someone").join(", ")));
+    } else rr.appendChild(document.createTextNode("Not rated yet"));
+    box.appendChild(rr);
+  }
+  // where the numbers in the form come from, and the switch
+  const lf = el("div", "lf"); lf.appendChild(el("span", "", "Filled in from"));
+  const sg = el("div", "seg");
+  [["last", "Your last brew"], ["std", "Standard"]].forEach(([m, t]) => { const b = el("button", m === mode ? "on" : "", t); b.type = "button"; b.setAttribute("aria-pressed", String(m === mode)); b.onclick = () => { fillMode = m; autoFill(); }; sg.appendChild(b); });
+  lf.appendChild(sg);
+  const src = fillSrc;
+  lf.appendChild(el("small", "", mode === "std" ? "Your standard recipe from Settings. Numbers you typed in stay." : src ? "Your brew of " + whenWord(src.brewed_at) + (sameGroup(src) ? "" : ", a different coffee") + ". Numbers you typed in stay." : "No brew of yours on this device yet, so your standard recipe."));
+  box.appendChild(lf);
+  box.hidden = false;
 }
 function onCalc() {   // the calculator moved: non-espresso devices follow it until you type a number yourself
   calcSum();
@@ -2915,6 +3013,7 @@ function readHandoff() {
 const isPending = t => t && t.rating == null && t.balance == null && !Object.keys(t.scores || {}).length;   // in the brew's list, not rated yet
 function setBMode(m) {
   bmode = m; const rate = m === "rate";
+  if (m !== "brew") $("lastb").hidden = true;   // the last brew and where the numbers come from: only for a new brew
   $("brewpart").hidden = rate; $("ratepart").hidden = !rate; $("ratehead").hidden = !rate;
   $("bnlab").hidden = rate; if (!rate) $("bnoteshow").hidden = true;   // rating: your own comment (above); the brew's comment is only shown
   $("brewsum").textContent = rate ? "Rate the cup" : m === "edit" ? "Edit brew" : "Log a brew";
@@ -3030,7 +3129,8 @@ function newBrewSetup(dev, plain) {   // plain: no draft and no calculator offer
   if ([...sel.options].some(o => o.value === want)) sel.value = want;
   else { const alt = [...sel.options].find(o => o.value && typeOf(o.value) === typeOf(want) && want.indexOf(o.value) === 0); sel.value = alt ? alt.value : ""; }
   fillGrinders(); $("b-grinder").value = defaultGrinder();
-  applyType(); autoFill(); refreshAutoDrinks();
+  fillMode = null; applyType(); autoFill(); refreshAutoDrinks();
+  if (!plain) loadRecent().then(() => { if (!editingBrew && bmode === "brew") { startFill(); feelAuto(); drawCurve(); } });
   const restored = plain ? false : restoreDraft(); draftWasRestored = restored;
   if (restored) { $("bcancel").hidden = false; $("bcancel").textContent = "Discard"; }   // a brew you came back to can also be thrown away
   if (h) {

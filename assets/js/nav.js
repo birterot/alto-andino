@@ -342,8 +342,13 @@
     window.addEventListener("pageshow", function (e) { if (e.persisted) { selReady = false; markBar(); } });   // back to a kept page: lit as it should be
   }
   // typing: the bar makes room for the keyboard
-  if (isApp) document.addEventListener("focusin", function (e) { var t = e.target; if (t && (t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && !/^(checkbox|radio|range|button|submit|reset|file|color)$/i.test(t.type)) || t.isContentEditable)) document.body.classList.add("kbd"); });
-  if (isApp) document.addEventListener("focusout", function () { setTimeout(function () { var a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) document.body.classList.remove("kbd"); }, 50); });
+  // only fields that bring up the keyboard: a menu (select, date) opens the phone's own picker and then stays focused,
+  // which kept the bar away after filtering the shelf. And when the keyboard goes (Done, Search) while the field
+  // keeps its focus, the bar comes back: the visible area is as tall as the page again.
+  var typing = function (t) { return !!t && (t.tagName === "TEXTAREA" || t.isContentEditable || (t.tagName === "INPUT" && !/^(checkbox|radio|range|button|submit|reset|file|color|date|datetime-local|time|month|week)$/i.test(t.type))); };
+  if (isApp) document.addEventListener("focusin", function (e) { if (typing(e.target)) document.body.classList.add("kbd"); });
+  if (isApp) document.addEventListener("focusout", function () { setTimeout(function () { if (!typing(document.activeElement)) document.body.classList.remove("kbd"); }, 50); });
+  if (isApp && window.visualViewport) visualViewport.addEventListener("resize", function () { if (visualViewport.height > window.innerHeight * 0.85) document.body.classList.remove("kbd"); else if (typing(document.activeElement)) document.body.classList.add("kbd"); });
 
   function setOpen(open) {
     menu.hidden = !open;
