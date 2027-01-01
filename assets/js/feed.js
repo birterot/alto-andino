@@ -1,5 +1,5 @@
 /* Activity: what happened in the household (brews, new coffees and bags, cuppings), as Home's last part.
-   Folded: this week in cups, and the newest entries. "Show all" unfolds the full feed with its filters and
+   Folded: this week in cups, and the last 7 days of entries. "Show all" unfolds the full feed with its filters and
    "Show older" (it used to be the Recent activity page of the Coffee Shelf, whose code this follows).
      ALTO_FEED.mount(host, { getDb, me, hid, root, open })   getDb: Home's Supabase client (one per page), me: your id,
                                                               hid: the household, root: the site's root, open: unfolded
@@ -89,6 +89,8 @@ window.ALTO_FEED = (function () {
 #activity .fi .rr .rt.wide{grid-column:2 / -1}
 #activity .fi .rr .rcm{grid-column:3;margin-top:-5px;color:var(--mut);font-style:italic;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #activity .fi .note .nl{color:var(--mut);font-style:normal}
+#activity .fi .rbtn{display:inline-flex;align-items:center;gap:6px;min-height:34px;margin:10px 0 0 44px;padding:0 14px 0 11px;border-radius:999px;background:var(--act);color:var(--on-act);font-size:14px;font-weight:600;cursor:pointer}
+#activity .fi .rbtn svg{flex:none}
 #activity .bc .tcm{margin:6px 0 0;font-style:italic;color:var(--ink)}
 #activity .bnote{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--bg);font-size:14px;color:var(--ink)}
 #activity .fi .note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -138,7 +140,8 @@ window.ALTO_FEED = (function () {
       // who: you first, then everyone who shows up in the activity
       const hhPeople = () => { const s = new Set([me.id]); feedItems.forEach(x => (x.who || []).forEach(id => { if (id) s.add(id); })); return [...s].sort((x, y) => (x === me.id ? -1 : y === me.id ? 1 : cmpText(String(nameOf(x) || ""), String(nameOf(y) || "")))); };
       const ICONS = { bag: "M6.5 8h11l1 12.5h-13z M9 8V6.5a3 3 0 016 0V8", plus: "M12 5v14 M5 12h14", check: "M4.5 12.5l5 5L19.5 7",
-        cup: "M5 9h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5V9z M16 10h2a2 2 0 010 4h-2 M8 3v3 M12 3v3", cart: "M3 4h2.5l2 11h10.5l2-8H6.8 M9.5 19.5h.01 M17 19.5h.01" };
+        cup: "M5 9h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5V9z M16 10h2a2 2 0 010 4h-2 M8 3v3 M12 3v3", cart: "M3 4h2.5l2 11h10.5l2-8H6.8 M9.5 19.5h.01 M17 19.5h.01",
+        star: "M12 3.8l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z" };
       function ico(name, size) {
         const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
         s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("width", size || 18); s.setAttribute("height", size || 18);
@@ -159,7 +162,7 @@ window.ALTO_FEED = (function () {
         if (ids.length) {
           const [rb, rc] = await Promise.all([
             (rg ? db.from("brews").select("*, brew_ratings(id,rater_id,is_guest,guest_name,rating,balance,drink,milk,note,created_at)").in("coffee_id", ids).gte("brewed_at", rg.a.toISOString()).lt("brewed_at", rg.b.toISOString()).order("brewed_at", { ascending: false }).limit(1000)
-              : db.from("brews").select("*, brew_ratings(id,rater_id,is_guest,guest_name,rating,balance,drink,milk,note,created_at)").in("coffee_id", ids).order("brewed_at", { ascending: false }).limit((open ? feedN : 10) + 1)),
+              : db.from("brews").select("*, brew_ratings(id,rater_id,is_guest,guest_name,rating,balance,drink,milk,note,created_at)").in("coffee_id", ids).order("brewed_at", { ascending: false }).limit((open ? feedN : 60) + 1)),   // folded: enough for a busy week
             db.from("cuppings").select("session_id,coffee_id,cupped_at,cupper_id,is_guest,guest_name,total").in("coffee_id", ids).order("cupped_at", { ascending: false }).limit(open ? 500 : 20)
           ]);
           if (my !== feedId) return;
@@ -168,7 +171,7 @@ window.ALTO_FEED = (function () {
         }
         drawWeek(ids, byId, my);
         // only as far back as the brews go: older coffees and cuppings come with "Show older"
-        const n0 = open ? feedN : 10; feedMore = !rg && brews.length > n0; if (feedMore) brews = brews.slice(0, n0);
+        const n0 = open ? feedN : 60; feedMore = !rg && brews.length > n0; if (feedMore) brews = brews.slice(0, n0);
         const cutoff = feedMore ? new Date(brews[brews.length - 1].brewed_at) : null;
         const items = [];
         brews.forEach(b => items.push({ k: "brew", t: new Date(b.brewed_at), b, c: byId[b.coffee_id], who: [b.made_by || b.created_by, ...(b.brew_ratings || []).filter(r => !r.is_guest).map(r => r.rater_id)] }));
@@ -203,8 +206,8 @@ window.ALTO_FEED = (function () {
         const list = feedItems.filter(x => (!kind || KIND[kind].includes(x.k)) && (!who || x.who.includes(who)));
         const box = $("feed"); box.textContent = "";
         $("rmore").hidden = !feedMore || !open;
-        if (!open) {   // folded: the five newest entries (not the cup waiting for your stars: Home has a note for it)
-          const few = feedItems.filter(x => !(x.k === "brew" && tastersOf(x.b).some(t => !t.guest && me && t.rater_id === me.id && isPending(t)))).slice(0, 5);
+        if (!open) {   // folded: the last 7 days (at least the five newest entries, when it was a quiet week), cups still to rate included
+          const wk0 = dayStart(new Date(), 6), few = feedItems.filter((x, i) => x.t >= wk0 || i < 5);
           if (!few.length) { box.appendChild(el("p", "hint", "Nothing here yet. Brews, new coffees and bags, and cuppings show up here, newest first.")); return; }
           let d0 = ""; few.forEach(x => { const dk = x.t.toDateString(); if (dk !== d0) { d0 = dk; box.appendChild(el("h3", "day", dayLabel(x.t))); } box.appendChild(feedCard(x)); });
           return;
@@ -247,6 +250,13 @@ window.ALTO_FEED = (function () {
             a.appendChild(rr);
           } else a.appendChild(el("p", "", "Not rated yet"));
           if (b.notes) { const n = el("p", "note"); n.append(el("span", "nl", "Brew comment: "), document.createTextNode(b.notes)); a.appendChild(n); }
+          // not rated yet (by you, or by anyone): one tap to the rating
+          const mine = me && ts.find(t => !t.guest && t.rater_id === me.id && isPending(t));
+          if (mine || !ts.length) {
+            const r = el("span", "rbtn"); r.setAttribute("role", "link"); r.append(ico("star", 16), document.createTextNode("Rate"));
+            r.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); location.href = J + "#c=" + b.coffee_id + "&b=" + b.id + "&rate=" + (mine && mine.id ? mine.id : ""); });
+            a.appendChild(r);
+          }
           return a;
         }
         const who = id => id ? tName({ rater_id: id }) : null;
